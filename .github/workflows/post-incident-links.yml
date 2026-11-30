@@ -1,0 +1,36 @@
+name: Post incident links to Slack
+
+on:
+  schedule:
+    - cron: "0 1 * * *"   # daily 01:00 UTC (09:00 SGT)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: report only, no Slack posts or Notion writes"
+        type: boolean
+        default: true
+      max_posts:
+        description: "Max replies to post this run (0 = no limit)"
+        default: "0"
+
+concurrency:
+  group: post-incident-links   # never run two at once (avoids double posts)
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run poster
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          SLACK_TOKEN: ${{ secrets.SLACK_TOKEN }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
+          MAX_POSTS: ${{ inputs.max_posts || vars.MAX_POSTS || '0' }}
+          LOG_TZ: Asia/Singapore
+        run: python post_incident_links.py
